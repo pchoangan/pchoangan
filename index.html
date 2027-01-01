@@ -49,7 +49,23 @@
     .phone #paneL, .phone #paneR { flex: 1 1 0 !important; border-radius: 0; }
     .phone body.preview #paneL, .phone body.preview header { display: none; }
     .phone body.preview #paneR { display: flex; }
-    #liteEditor { width: 100%; height: 100%; padding: 10px; border: 0; outline: 0; resize: none; background: #1e1e1e; color: #e2e8f0; font: 16px/1.5 'JetBrains Mono', monospace; tab-size: 2; white-space: pre; }
+    #liteEditor { width: 100%; height: 100%; padding: 10px; border: 0; outline: 0; resize: none; background: #1e1e1e; color: #e2e8f0; }
+    /* Tô màu: lớp pre nằm dưới textarea, hai lớp phải cùng font và khoảng cách */
+    #liteWrap { position: relative; width: 100%; height: 100%; overflow: hidden; background: #1e1e1e; }
+    #liteWrap #liteEditor { position: relative; background: transparent; }
+    #liteHl { position: absolute; inset: 0; margin: 0; overflow: hidden; pointer-events: none; color: #e2e8f0; }
+    #liteHl code { display: block; width: max-content; padding: 10px; }
+    #liteEditor, #liteHl code { font: 16px/24px 'JetBrains Mono', monospace; font-variant-ligatures: none; letter-spacing: 0; tab-size: 2; white-space: pre; -webkit-text-size-adjust: 100%; }
+    #liteWrap.on #liteEditor { color: transparent; -webkit-text-fill-color: transparent; caret-color: #fff; }
+    #liteWrap:not(.on) #liteHl { display: none; }
+    .token.comment { color: #6a9955; }
+    .token.string, .token.attr-value, .token.template-string { color: #ce9178; }
+    .token.keyword, .token.boolean { color: #569cd6; }
+    .token.number { color: #b5cea8; }
+    .token.function { color: #dcdcaa; }
+    .token.tag, .token.selector { color: #4ec9b0; }
+    .token.attr-name, .token.property { color: #9cdcfe; }
+    .token.punctuation, .token.operator, .token.script { color: #d4d4d4; }
     #keys { display: none; }
     .phone #keys { display: flex; gap: 4px; overflow-x: auto; padding: 4px; background: #131722; flex-shrink: 0; }
     #keys button { min-width: 44px; font-size: 16px; background: rgba(255,255,255,.07); border-radius: 8px; }
@@ -465,12 +481,27 @@
       const area = document.createElement('textarea');
       area.id = 'liteEditor';
       for (const [k, v] of Object.entries({ autocapitalize: 'off', autocorrect: 'off', autocomplete: 'off', spellcheck: 'false', wrap: 'off' })) area.setAttribute(k, v);
+      const wrap = document.createElement('div'), hl = document.createElement('pre'), out = document.createElement('code');
+      wrap.id = 'liteWrap'; hl.id = 'liteHl'; hl.setAttribute('aria-hidden', 'true');
+      hl.appendChild(out); wrap.append(hl, area);
       let current = null;
-      const createModel = (text) => {
+      const sync = () => { out.style.transform = 'translate(' + -area.scrollLeft + 'px,' + -area.scrollTop + 'px)'; };
+      // Không tải được Prism (hoặc file quá lớn) thì hiện chữ thường
+      const paint = () => {
+        const name = current && { typescript: 'jsx', css: 'css', json: 'json' }[current.lang];
+        const grammar = window.Prism && Prism.languages[name];
+        const on = !!grammar && area.value.length < 60000;
+        wrap.classList.toggle('on', on);
+        if (on) out.innerHTML = Prism.highlight(area.value, grammar, name) + '\n ';
+        sync();
+      };
+      area.addEventListener('scroll', sync);
+      const createModel = (text, lang) => {
         const subs = [];
         const model = {
+          lang,
           getValue: () => text,
-          setValue(v) { text = v; if (current === model) area.value = v; subs.forEach((f) => f()); },
+          setValue(v) { text = v; if (current === model) { area.value = v; paint(); } subs.forEach((f) => f()); },
           onDidChangeContent: (f) => subs.push(f),
           getFullModelRange: () => null
         };
@@ -482,8 +513,19 @@
         area.setSelectionRange(pos, end);
       });
       const editor = {
-        create(host, { model }) { host.appendChild(area); editor.setModel(model); return editor; },
-        setModel(m) { current = m; area.value = m.getValue(); },
+        create(host, { model }) {
+          host.appendChild(wrap); editor.setModel(model);
+          const base = 'https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-';
+          ['core', 'markup', 'css', 'clike', 'javascript', 'jsx', 'json'].reduce((prev, n) => prev.then(() => new Promise((ok, fail) => {
+            const tag = document.createElement('script');
+            tag.src = base + n + '.min.js'; tag.onload = ok; tag.onerror = fail;
+            // manual: chỉ tô khi mình gọi
+            window.Prism = window.Prism || { manual: true };
+            document.head.appendChild(tag);
+          })), Promise.resolve()).then(paint, () => {});
+          return editor;
+        },
+        setModel(m) { current = m; area.value = m.getValue(); area.scrollTop = area.scrollLeft = 0; paint(); },
         getModel: () => current,
         executeEdits: (_, edits) => current.setValue(edits[0].text),
         addCommand() {}, getAction: () => ({ run() {} })
