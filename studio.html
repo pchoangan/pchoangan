@@ -40,7 +40,7 @@
     .phone .only-phone { display: inline-block; }
     .phone body { height: 100vh; height: 100dvh; padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
     .phone header > :not(b):not(#btnConvert):not(#btnMenu) { display: none; }
-    .phone header.open > :not(#btnFormat):not(label:has(#optAutoRun)):not(#fileInput) { display: inline-block; }
+    .phone header.open > :not(#btnFormat):not(label:has(#optAutoRun)):not([hidden]) { display: inline-block; }
     .phone header button, .phone header select, .phone header input:not([type=checkbox]), .phone #paneL button, .phone #paneR button { min-height: 44px; }
     .phone header input, .phone header select { font-size: 16px; }
     .phone main { padding: 0; min-width: 0; }
@@ -66,6 +66,8 @@
     .token.tag, .token.selector { color: #4ec9b0; }
     .token.attr-name, .token.property { color: #9cdcfe; }
     .token.punctuation, .token.operator, .token.script { color: #d4d4d4; }
+    #paneL > :first-child { overflow-x: auto; }
+    #paneL > :first-child button { white-space: nowrap; flex-shrink: 0; }
     #keys { display: none; }
     .phone #keys { display: flex; gap: 4px; overflow-x: auto; padding: 4px; background: #131722; flex-shrink: 0; }
     #keys button { min-width: 44px; font-size: 16px; background: rgba(255,255,255,.07); border-radius: 8px; }
@@ -84,15 +86,18 @@
     <label><input id="optAutoRun" type="checkbox" checked> Tự chạy</label>
     <button id="btnLoadSample" class="px-3 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 cursor-pointer">Code mẫu</button>
     <button id="btnFormat" class="px-3 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 cursor-pointer">Format</button>
-    <button id="btnCopy" class="px-3 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 cursor-pointer">Copy HTML</button>
+    <button id="btnExport" class="px-3 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 cursor-pointer">Xuất dự án</button>
+    <button id="btnImport" class="px-3 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 cursor-pointer">Nhập dự án</button>
+    <input id="projInput" type="file" accept=".json,application/json" hidden>
     <button id="btnDownload" class="px-3 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 cursor-pointer">Tải HTML</button>
     <button id="btnConvert" class="px-4 py-1.5 rounded-lg font-semibold bg-gradient-to-r from-sky-600 to-indigo-600 cursor-pointer">▶ Chạy (Ctrl+Enter)</button>
   </header>
   <main id="split" class="flex-1 min-h-0 flex flex-col lg:flex-row p-2">
     <section id="paneL" class="flex flex-col min-h-0 min-w-0 rounded-xl overflow-hidden border border-white/10 bg-[#1e1e1e]">
       <div class="flex items-center gap-1 p-1.5 bg-[#131722]">
-        <button id="tabJs" class="px-3 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 cursor-pointer">App.jsx</button><button id="tabCss" class="px-3 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 cursor-pointer">style.css</button><button id="tabApi" class="px-3 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 cursor-pointer">Mock API</button>
-        <button id="btnClearInput" class="ml-auto px-2 text-slate-400 cursor-pointer">Xóa tab này</button><button id="btnToggleL" class="toggle p-1.5 rounded-md hover:bg-white/10 cursor-pointer"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 3v18"/></svg></button>
+        <button id="tabJs" class="px-3 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 cursor-pointer">app.jsx</button><button id="tabCss" class="px-3 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 cursor-pointer">CSS</button><button id="tabApi" class="px-3 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 cursor-pointer">API</button>
+        <button id="tabDraft" class="px-3 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 cursor-pointer">JS</button>
+        <button id="btnUndo" class="ml-auto px-3 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 cursor-pointer">↶ Undo</button><button id="btnClearInput" class="px-2 text-slate-400 cursor-pointer">Xóa</button><button id="btnToggleL" class="toggle p-1.5 rounded-md hover:bg-white/10 cursor-pointer"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 3v18"/></svg></button>
       </div>
       <div id="editor" class="flex-1 min-h-0"><p class="p-4">Đang tải editor…</p></div>
       <div id="keys"></div>
@@ -102,6 +107,7 @@
     <section id="paneR" class="flex flex-col flex-1 min-h-0 min-w-0 rounded-xl overflow-hidden border border-white/10">
       <div class="flex items-center gap-1 p-1.5 bg-[#131722]">
         <button id="btnBack" class="only-phone px-4 rounded-lg bg-white/10">← Code</button><button id="btnToggleR" class="toggle p-1.5 rounded-md hover:bg-white/10 cursor-pointer"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M15 3v18"/></svg></button><button id="tabView" class="px-3 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 cursor-pointer">Review</button><button id="tabHtml" class="px-3 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 cursor-pointer">Mã HTML</button>
+        <button id="btnCopy" class="px-3 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 cursor-pointer">Copy HTML</button>
         <span id="outputSize" class="ml-auto text-slate-500">0 KB</span>
       </div>
       <iframe id="previewFrame" class="flex-1 w-full bg-white" sandbox="allow-scripts allow-modals allow-forms"></iframe>
@@ -386,6 +392,28 @@
       return '<!DOCTYPE html>' + doc.documentElement.outerHTML;
     }
 
+    function addJump({ line, column }) {
+      const b = document.createElement('button');
+      b.textContent = '→ Đến dòng ' + line + ' của app.jsx';
+      b.style.cssText = 'display:block;margin-bottom:6px;padding:6px 12px;border-radius:8px;border:1px solid currentColor;cursor:pointer';
+      b.onclick = () => {
+        if (PHONE) $('btnBack').click();
+        $('tabJs').click();
+        if (!PHONE) {
+          editor.setPosition({ lineNumber: line, column: column + 1 });
+          editor.revealLineInCenter(line);
+          return editor.focus();
+        }
+        const a = $('liteEditor'), lines = a.value.split('\n');
+        const start = lines.slice(0, line - 1).join('\n').length + (line > 1 ? 1 : 0);
+        a.focus({ preventScroll: true });
+        a.setSelectionRange(start, start + (lines[line - 1] || '').length);
+        a.scrollTop = Math.max(0, (line - 4) * 24);
+        a.scrollLeft = 0;
+      };
+      consoleEl.prepend(b);
+    }
+
     function run() {
       consoleEl.textContent = 'Không có lỗi';
       try { convert(); }
@@ -393,6 +421,7 @@
         outputCodeEl.value = '';
         previewFrameEl.srcdoc = '';
         consoleEl.textContent = e.message;
+        if (e.loc) addJump(e.loc);
         if (e.loc) monaco.editor.setModelMarkers(jsModel, 'babel', [{ startLineNumber: e.loc.line, endLineNumber: e.loc.line, startColumn: e.loc.column + 1, endColumn: e.loc.column + 2, message: e.message, severity: monaco.MarkerSeverity.Error }]);
         return;
       }
@@ -427,7 +456,28 @@
     };
     // Trên điện thoại không tự chạy, nên tạo HTML mới nhất trước khi copy / tải
     function freshHtml() { try { convert(); } catch (e) { outputCodeEl.value = ''; consoleEl.textContent = e.message; } }
-    $('btnLoadSample').onclick = () => { if (confirm('Ghi đè App.jsx và Mock API bằng mẫu?')) { inputCodeEl.value = SAMPLE_REACT_CODE; apiModel.setValue(SAMPLE_API); } };
+    // Thay toàn bộ nội dung mà vẫn Undo được (Monaco: setValue sẽ xóa lịch sử)
+    function replaceAll(model, text) {
+      if (PHONE) return model.setValue(text);
+      model.pushStackElement();
+      model.pushEditOperations([], [{ range: model.getFullModelRange(), text }], () => null);
+      model.pushStackElement();
+    }
+    // Không dùng confirm() vì có trình xem chặn hộp thoại; lỡ tay thì bấm Undo
+    $('btnLoadSample').onclick = () => {
+      if (!editor) return;
+      replaceAll(jsModel, SAMPLE_REACT_CODE);
+      replaceAll(apiModel, SAMPLE_API);
+      $('tabJs').click();
+      document.querySelector('header').classList.remove('open');
+      showToast('Đã nạp code mẫu vào app.jsx và API');
+    };
+    $('btnUndo').onpointerdown = (e) => e.preventDefault();
+    $('btnUndo').onclick = () => {
+      if (!editor) return;
+      if (!PHONE) return editor.trigger('toolbar', 'undo', null);
+      if (!editor.getModel().undo()) showToast('Không còn gì để undo');
+    };
     $('btnClearInput').onclick = () => editor && editor.executeEdits('clear', [{ range: editor.getModel().getFullModelRange(), text: '' }]);
     $('btnFormat').onclick = () => editor && editor.getAction('editor.action.formatDocument').run();
     [reactVersionEl, optTailwindEl, optAutoMountEl, pageTitleEl].forEach((el) => el.addEventListener('change', () => editor && !PHONE && run()));
@@ -488,7 +538,7 @@
       const sync = () => { out.style.transform = 'translate(' + -area.scrollLeft + 'px,' + -area.scrollTop + 'px)'; };
       // Không tải được Prism (hoặc file quá lớn) thì hiện chữ thường
       const paint = () => {
-        const name = current && { typescript: 'jsx', css: 'css', json: 'json' }[current.lang];
+        const name = current && { typescript: 'jsx', css: 'css', javascript: 'javascript', json: 'json' }[current.lang];
         const grammar = window.Prism && Prism.languages[name];
         const on = !!grammar && area.value.length < 60000;
         wrap.classList.toggle('on', on);
@@ -497,11 +547,32 @@
       };
       area.addEventListener('scroll', sync);
       const createModel = (text, lang) => {
+        const past = []; let lastType = 0;
         const subs = [];
         const model = {
           lang,
           getValue: () => text,
-          setValue(v) { text = v; if (current === model) { area.value = v; paint(); } subs.forEach((f) => f()); },
+          setValue(v, typing) {
+            if (v === text) return;
+            // Gõ liên tục được gom thành một bước undo
+            const now = Date.now();
+            if (!typing || now - lastType > 700) { past.push(text); if (past.length > 200) past.shift(); }
+            lastType = typing ? now : 0;
+            model.apply(v);
+          },
+          apply(v) { text = v; if (current === model) { area.value = v; paint(); } subs.forEach((f) => f()); },
+          undo() {
+            if (!past.length) return false;
+            const prev = past.pop();
+            let i = 0;
+            while (i < prev.length && prev[i] === text[i]) i++;
+            let j = 0;
+            while (j < prev.length - i && j < text.length - i && prev[prev.length - 1 - j] === text[text.length - 1 - j]) j++;
+            lastType = 0;
+            model.apply(prev);
+            area.setSelectionRange(prev.length - j, prev.length - j);
+            return true;
+          },
           onDidChangeContent: (f) => subs.push(f),
           getFullModelRange: () => null
         };
@@ -509,7 +580,7 @@
       };
       area.addEventListener('input', () => {
         const pos = area.selectionStart, end = area.selectionEnd;
-        current.setValue(area.value);
+        current.setValue(area.value, true);
         area.setSelectionRange(pos, end);
       });
       const editor = {
@@ -543,7 +614,7 @@
       $('btnOpen').onclick = () => $('fileInput').click();
       $('fileInput').onchange = async (e) => {
         const f = e.target.files[0];
-        if (f && confirm('Ghi đè tab đang mở bằng "' + f.name + '"?')) editor.getModel().setValue(await f.text());
+        if (f) replaceAll(editor.getModel(), await f.text());
         e.target.value = '';
       };
       for (const key of ['Tab', '<', '>', '/', '{', '}', '(', ')', '[', ']', '=', '"', "'", '`', ';', '=>']) {
@@ -583,6 +654,37 @@
       $('tabJs').onclick = () => editor.setModel(jsModel);
       $('tabCss').onclick = () => editor.setModel(cssModel);
       $('tabApi').onclick = () => editor.setModel(apiModel);
+      // Tab JS là chỗ nháp: tự lưu, không chạy, không vào file xuất
+      const draftModel = monaco.editor.createModel(store.get('studio-draft') ?? '', 'javascript');
+      draftModel.onDidChangeContent(() => { try { localStorage.setItem('studio-draft', draftModel.getValue()); } catch (e) {} });
+      $('tabDraft').onclick = () => editor.setModel(draftModel);
+
+      const files = { app: jsModel, css: cssModel, api: apiModel, draft: draftModel };
+      const fields = { reactVersion: [reactVersionEl, 'value'], title: [pageTitleEl, 'value'], tailwind: [optTailwindEl, 'checked'], autoMount: [optAutoMountEl, 'checked'] };
+      $('btnExport').onclick = () => {
+        const data = { type: 'react-studio', files: {}, settings: {} };
+        for (const k in files) data.files[k] = files[k].getValue();
+        for (const k in fields) data.settings[k] = fields[k][0][fields[k][1]];
+        const name = 'du-an-' + new Date().toLocaleDateString('sv') + '.json';
+        const file = new File([JSON.stringify(data, null, 2)], name, { type: 'application/json' });
+        if (PHONE && navigator.canShare && navigator.canShare({ files: [file] })) { navigator.share({ files: [file] }).catch(() => {}); return; }
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(file); a.download = name; a.click();
+      };
+      $('btnImport').onclick = () => $('projInput').click();
+      $('projInput').onchange = async (e) => {
+        const f = e.target.files[0];
+        e.target.value = '';
+        if (!f) return;
+        let data;
+        try { data = JSON.parse(await f.text()); } catch (err) {}
+        if (!data || data.type !== 'react-studio' || !data.files) return showToast('Đây không phải file dự án', 'error');
+        for (const k in files) if (typeof data.files[k] === 'string') replaceAll(files[k], data.files[k]);
+        for (const k in fields) if (data.settings && k in data.settings) fields[k][0][fields[k][1]] = data.settings[k];
+        $('tabJs').click();
+        document.querySelector('header').classList.remove('open');
+        showToast('Đã nhập dự án');
+      };
       editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.Enter, () => $('btnConvert').click());
 
       const snippets = {
