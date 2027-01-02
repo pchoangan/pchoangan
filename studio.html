@@ -221,24 +221,20 @@
       const hasMountCall = /createRoot\s*\(|ReactDOM\.render\s*\(/.test(code);
 
       if (autoMount && !hasMountCall) {
-        // Trường hợp 1: export default function AppName(...)
-        const defaultFnMatch = code.match(/export\s+default\s+function\s+([A-Za-z0-9_]+)/);
-        if (defaultFnMatch) {
-          componentName = defaultFnMatch[1];
-          code = code.replace(/export\s+default\s+function\s+/, 'function ');
-        } else {
-          // Trường hợp 2: export default class AppName
-          const defaultClassMatch = code.match(/export\s+default\s+class\s+([A-Za-z0-9_]+)/);
-          if (defaultClassMatch) {
-            componentName = defaultClassMatch[1];
-            code = code.replace(/export\s+default\s+class\s+/, 'class ');
-          } else {
-            // Còn lại: export default App / memo(App) / () => ...
-            if (/^export\s+default\s+/m.test(code)) {
-              componentName = 'AppRoot__';
-              code = code.replace(/^export\s+default\s+/m, 'const AppRoot__ = ');
-            }
+        // Đọc bằng AST: không bị lừa bởi comment, chuỗi hay thụt lề
+        const body = Babel.transform(code, { presets: ['react'], sourceType: 'module', ast: true, code: false }).ast.program.body;
+        for (const node of body) {
+          if (node.type === 'ExportDefaultDeclaration') {
+            const d = node.declaration;
+            const named = /^(Function|Class)Declaration$/.test(d.type) && d.id;
+            componentName = named ? d.id.name : 'AppRoot__';
+            const rest = code.slice(node.start).replace(/^export(?:\s|\/\*[\s\S]*?\*\/|\/\/.*\n)+default\b\s*/, named ? '' : 'const AppRoot__ = ');
+            code = code.slice(0, node.start) + rest;
+            break;
           }
+          // export { App as default }
+          const spec = !node.source && node.specifiers && node.specifiers.find((x) => x.exported && x.exported.name === 'default');
+          if (spec) { componentName = spec.local.name; break; }
         }
 
         if (componentName) {
@@ -280,7 +276,7 @@
         detected
           .map(
             (pkg) =>
-              `<span class="px-2 py-0.5 rounded-md bg-sky-500/15 text-sky-300 border border-sky-500/30 font-mono text-[11px]">${pkg}</span>`
+              `<span class="px-2 py-0.5 rounded-md bg-sky-500/15 text-sky-300 border border-sky-500/30 font-mono text-[11px]">${pkg.replace(/&/g, '&amp;').replace(/</g, '&lt;')}</span>`
           )
           .join('');
 
@@ -433,7 +429,7 @@
       const lt = String.fromCharCode(60);
       const hook = lt + "script>const S=(m)=>parent.postMessage({previewError:String(m)},'*');addEventListener('error',e=>S(e.message||('Không tải được: '+(e.target&&(e.target.src||e.target.href)||'thư viện trong import map (esm.sh)'))),true);addEventListener('unhandledrejection',e=>S(e.reason));const E=console.error;console.error=(...a)=>{S(a.join(' '));E(...a)};" + lt + '/script>';
       const mock = lt + 'script>(' + mockFetch.toString() + ')(' + JSON.stringify(routes).split(lt).join('\\u003c') + ');' + lt + '/script>';
-      if (esmOk === null) return;
+      if (esmOk === null) { consoleEl.textContent = 'Đang kiểm tra mạng, tối đa 5 giây…'; return; }
       const page = esmOk ? outputCodeEl.value : fallbackHtml(outputCodeEl.value);
       if (!esmOk) consoleEl.textContent = (routes && consoleEl.textContent !== 'Không có lỗi' ? consoleEl.textContent : '') + 'Ghi chú: không tải được esm.sh, review đang dùng React 18.3.1 từ cdnjs.\n';
       previewFrameEl.srcdoc = page.replace('<head>', () => '<head>' + hook + mock);
@@ -482,10 +478,22 @@
     $('btnFormat').onclick = () => editor && editor.getAction('editor.action.formatDocument').run();
     [reactVersionEl, optTailwindEl, optAutoMountEl, pageTitleEl].forEach((el) => el.addEventListener('change', () => editor && !PHONE && run()));
 
+    // Clipboard API có thể không có (http) hoặc bị chặn (iframe): dùng cách cũ
+    function copyText(text) {
+      const old = () => {
+        const t = document.createElement('textarea');
+        t.value = text; t.readOnly = true; t.style.cssText = 'position:fixed;opacity:0';
+        document.body.appendChild(t); t.select(); t.setSelectionRange(0, text.length);
+        const ok = document.execCommand('copy');
+        t.remove();
+        return ok ? Promise.resolve() : Promise.reject();
+      };
+      return navigator.clipboard ? navigator.clipboard.writeText(text).catch(old) : old();
+    }
     $('btnCopy').onclick = () => {
       if (PHONE) freshHtml();
       if (!outputCodeEl.value) return showToast('Chưa có HTML (xem lỗi)', 'error');
-      navigator.clipboard.writeText(outputCodeEl.value).then(() => showToast('Đã copy HTML'), () => showToast('Không copy được, mở tab Mã HTML', 'error'));
+      copyText(outputCodeEl.value).then(() => showToast('Đã copy HTML'), () => showToast('Không copy được, mở tab Mã HTML', 'error'));
     };
     $('btnDownload').onclick = () => {
       if (PHONE) freshHtml();
